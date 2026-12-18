@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>最小生成樹 — 資料結構遊戲場</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --canvas: #dde4ec;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --orange: #c2591a;
+      --orange-bg: #faeadc;
+      --orange-border: #d98245;
+      --teal: #0f766e;
+      --red: #dc2626;
+      --blue: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* Top Nav */
+    .topbar {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .topbar-inner {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .topbar-left { display: flex; gap: 14px; align-items: center; }
+    .topbar-left strong { color: var(--text); font-weight: 600; }
+    .topbar-right { display: flex; gap: 18px; }
+    .topbar-right span.active { color: var(--text); font-weight: 700; }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 28px auto 48px;
+      padding: 0 20px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      background: var(--orange-bg);
+      color: var(--orange);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+    .section-header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 0 0 20px 44px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      margin-bottom: 14px;
+    }
+
+    .row-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .row-label {
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 36px;
+    }
+
+    /* Mode Switch */
+    .mode-switch {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 999px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    /* Level Pills */
+    .level-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .level-btn {
+      border: 1px solid #cbd5e1;
+      background: #e2e8f0;
+      color: #334155;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .level-btn b { font-weight: 700; }
+    .level-btn.active {
+      background: var(--orange-bg);
+      border-color: var(--orange-border);
+      color: var(--text);
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+    }
+    .card-head strong {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Graph Canvas */
+    .graph-box {
+      background: var(--canvas);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .edge-hit {
+      stroke: transparent;
+      stroke-width: 24;
+      cursor: pointer;
+    }
+    .edge-line {
+      stroke: #b6c2cf;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      transition: stroke 0.2s, stroke-width 0.2s;
+      pointer-events: none;
+    }
+    .edge-line.checking {
+      stroke: var(--orange);
+      stroke-width: 4.5;
+      stroke-dasharray: 8 5;
+    }
+    .edge-line.accepted {
+      stroke: var(--teal);
+      stroke-width: 5;
+    }
+    .edge-line.rejected {
+      stroke: var(--red);
+      stroke-width: 3.5;
+      stroke-dasharray: 5 5;
+      opacity: 0.8;
+    }
+    .weight-bg {
+      fill: var(--canvas);
+      pointer-events: none;
+    }
+    .weight-text {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #334155;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .node-circle {
+      fill: #ffffff;
+      stroke: #475569;
+      stroke-width: 2.5;
+      transition: stroke 0.2s, fill 0.2s;
+    }
+    .node-id {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #1e293b;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .node-name {
+      font-size: 12px;
+      fill: #64748b;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin: 12px 0 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch-line {
+      width: 18px;
+      height: 0;
+      border-top: 3px solid var(--teal);
+    }
+    .swatch-line.orange { border-top: 3px dashed var(--orange); }
+    .swatch-line.red { border-top: 3px dashed var(--red); }
+    .swatch-circle {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2.5px solid #3b82f6;
+      background: #fff;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ctrl-btn.primary {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #ffffff;
+    }
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Bottom Data Panels */
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 650px) {
+      .data-grid { grid-template-columns: 1fr; }
+    }
+    .sub-panel {
+      background: var(--canvas);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 165px;
+    }
+    .sub-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+    }
+    .edge-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .edge-item {
+      background: #ffffff;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .edge-item .w { color: var(--orange); font-weight: 700; }
+    .edge-item.checking { border-color: var(--orange); background: #fff7ed; }
+    .edge-item.accepted { border-color: var(--teal); background: #f0fdfa; }
+    .edge-item.rejected { border-color: var(--red); background: #fef2f2; text-decoration: line-through; opacity: 0.7; }
+
+    .uf-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .uf-chip {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      text-align: center;
+      border-left: 4px solid #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .muted-note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* Right Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat-box {
+      background: var(--canvas);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .stat-val.teal { color: var(--teal); }
+    .stat-val.orange { color: var(--orange); }
+    .stat-val.red { color: var(--red); }
+
+    .log-list {
+      font-size: 12px;
+      color: var(--muted);
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .log-entry {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border-left: 3px solid #cbd5e1;
+      color: var(--text);
+    }
+    .log-entry.accepted { border-left-color: var(--teal); }
+    .log-entry.rejected { border-left-color: var(--red); }
+    .log-entry.info { border-left-color: var(--orange); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <span>← 資料結構遊戲場</span>
+        <span>24 · <strong>最小生成樹</strong></span>
+      </div>
+      <div class="topbar-right">
+        <span>00 定義</span>
+        <span>01 玩法</span>
+        <span class="active">02 遊戲</span>
+        <span>03 原理</span>
+        <span>04 程式</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="section-header">
+      <span class="badge">02</span>
+      <h1>開始玩</h1>
+    </div>
+    <p class="subtitle">A–F 六個頂點、九條帶權重的邊；校園地圖的最小生成樹總成本為 <strong>13</strong>。</p>
+
+    <div class="card">
+      <div class="row-bar">
+        <span class="row-label">模式</span>
+        <div class="mode-switch">
+          <button class="mode-btn active" data-mode="demo">演示模式</button>
+          <button class="mode-btn" data-mode="play">闖關模式</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-bar">
+        <span class="row-label">關卡</span>
+        <div class="level-list" id="level-list"></div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Left Main Card -->
+      <div class="card">
+        <div class="card-head">
+          <span id="board-title">地圖 + KRUSKAL 的資料</span>
+          <span id="sort-status">還沒排序</span>
+        </div>
+
+        <div class="graph-box">
+          <svg id="graph-svg" viewBox="0 0 660 390"></svg>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch-line orange"></span>正在看的邊</div>
+          <div class="legend-item"><span class="swatch-line"></span>收下（在 MST 裡）</div>
+          <div class="legend-item"><span class="swatch-line red"></span>成環跳過</div>
+          <div class="legend-item"><span class="swatch-circle"></span>同色頂點 = 同一組</div>
+        </div>
+
+        <div class="controls" id="demo-controls">
+          <button class="ctrl-btn primary" id="btn-step">下一步</button>
+          <button class="ctrl-btn" id="btn-auto">自動播放</button>
+          <button class="ctrl-btn" id="btn-reset">重置</button>
+        </div>
+
+        <div class="data-grid">
+          <div class="sub-panel">
+            <div class="sub-title" id="edges-title">EDGES · 輸入的順序（還沒排序）</div>
+            <div class="edge-list" id="edge-list"></div>
+          </div>
+          <div class="sub-panel">
+            <div class="sub-title" id="right-sub-title">UNION-FIND · P[X]（同色＝同一組）</div>
+            <div id="uf-panel"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <strong>統計</strong>
+            <span id="algo-name">Kruskal</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">已收的邊</div>
+              <div class="stat-val teal" id="stat-accepted">0 / 5</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">目前總重</div>
+              <div class="stat-val teal" id="stat-weight">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">已看的邊</div>
+              <div class="stat-val orange" id="stat-checked">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">成環跳過</div>
+              <div class="stat-val red" id="stat-skipped">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <strong>歷程</strong>
+          </div>
+          <div class="log-list" id="log-list">
+            <div class="muted-note">還沒開始。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const GROUP_COLORS = ["#2563eb", "#0f766e", "#d97706", "#9333ea", "#db2777", "#0891b2"];
+
+    const CAMPUS_NODES = [
+      { id: "A", name: "校門", x: 110, y: 195, labelPos: "top" },
+      { id: "B", name: "圖書館", x: 245, y: 75, labelPos: "top" },
+      { id: "C", name: "餐廳", x: 245, y: 315, labelPos: "bottom" },
+      { id: "D", name: "系館", x: 415, y: 75, labelPos: "top" },
+      { id: "E", name: "宿舍", x: 415, y: 315, labelPos: "bottom" },
+      { id: "F", name: "體育館", x: 550, y: 195, labelPos: "top" }
+    ];
+
+    const CAMPUS_EDGES = [
+      { u: "A", v: "B", w: 4 },
+      { u: "A", v: "C", w: 2 },
+      { u: "B", v: "C", w: 1 },
+      { u: "B", v: "D", w: 5 },
+      { u: "C", v: "D", w: 5 },
+      { u: "C", v: "E", w: 10 },
+      { u: "D", v: "E", w: 2 },
+      { u: "D", v: "F", w: 6 },
+      { u: "E", v: "F", w: 3 }
+    ];
+
+    const LEVELS = [
+      { id: 1, title: "1 Kruskal", desc: "校園地圖", algo: "Kruskal", nodes: CAMPUS_NODES, edges: CAMPUS_EDGES },
+      { id: 2, title: "2 Prim·A", desc: "從A長出去", algo: "Prim", start: "A", nodes: CAMPUS_NODES, edges: CAMPUS_EDGES },
+      { id: 3, title: "3 Prim·F", desc: "換起點 F", algo: "Prim", start: "F", nodes: CAMPUS_NODES, edges: CAMPUS_EDGES },
+      {
+        id: 4, title: "4 平手", desc: "兩棵都最小", algo: "Kruskal",
+        nodes: [
+          { id: "A", name: "", x: 180, y: 95, labelPos: "top" },
+          { id: "B", name: "", x: 480, y: 95, labelPos: "top" },
+          { id: "C", name: "", x: 180, y: 295, labelPos: "bottom" },
+          { id: "D", name: "", x: 480, y: 295, labelPos: "bottom" }
+        ],
+        edges: [
+          { u: "A", v: "B", w: 2 }, { u: "B", v: "D", w: 2 },
+          { u: "C", v: "D", w: 2 }, { u: "A", v: "C", w: 2 },
+          { u: "A", v: "D", w: 3 }
+        ]
+      },
+      {
+        id: 5, title: "5 成環", desc: "一直成環", algo: "Kruskal",
+        nodes: CAMPUS_NODES,
+        edges: [
+          { u: "A", v: "B", w: 1 }, { u: "B", v: "C", w: 2 }, { u: "A", v: "C", w: 3 },
+          { u: "B", v: "D", w: 4 }, { u: "C", v: "D", w: 5 },
+          { u: "D", v: "E", w: 2 }, { u: "E", v: "F", w: 3 }, { u: "D", v: "F", w: 4 }
+        ]
+      },
+      {
+        id: 6, title: "6 森林", desc: "不連通的圖", algo: "Kruskal",
+        nodes: CAMPUS_NODES,
+        edges: [
+          { u: "A", v: "B", w: 3 }, { u: "A", v: "C", w: 2 }, { u: "B", v: "C", w: 4 },
+          { u: "D", v: "E", w: 1 }, { u: "E", v: "F", w: 5 }, { u: "D", v: "F", w: 3 }
+        ]
+      }
+    ];
+
+    let currentLevel = LEVELS[0];
+    let mode = "demo";
+    let state = null;
+    let autoTimer = null;
+
+    class UF {
+      constructor(ids) {
+        this.p = Object.fromEntries(ids.map(id => [id, id]));
+      }
+      find(x) {
+        while (this.p[x] !== x) x = this.p[x];
+        return x;
+      }
+      union(a, b) {
+        const ra = this.find(a), rb = this.find(b);
+        if (ra === rb) return false;
+        this.p[rb] = ra;
+        return true;
+      }
+    }
+
+    function initState() {
+      stopAuto();
+      const nodes = currentLevel.nodes;
+      const edges = currentLevel.edges.map((e, i) => ({ ...e, id: i, status: "idle" }));
+      state = {
+        initialized: false,
+        sorted: false,
+        edges,
+        uf: new UF(nodes.map(n => n.id)),
+        visited: new Set(currentLevel.algo === "Prim" ? [currentLevel.start] : []),
+        cursor: 0,
+        checkingId: null,
+        acceptedCount: 0,
+        totalWeight: 0,
+        checkedCount: 0,
+        skippedCount: 0,
+        done: false,
+        logs: []
+      };
+      render();
+    }
+
+    function stopAuto() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        document.getElementById("btn-auto").textContent = "自動播放";
+      }
+    }
+
+    function stepDemo() {
+      if (state.done) return;
+
+      if (currentLevel.algo === "Kruskal") {
+        if (!state.sorted) {
+          state.edges.sort((a, b) => a.w - b.w);
+          state.sorted = true;
+          state.initialized = true;
+          state.logs.unshift({ type: "info", text: "將所有邊依權重由小到大排序，並初始化 Union-Find。" });
+          render();
+          return;
+        }
+        if (state.cursor >= state.edges.length) {
+          state.done = true;
+          state.checkingId = null;
+          state.logs.unshift({ type: "info", text: `演算法結束！共收下 ${state.acceptedCount} 條邊，總重 ${state.totalWeight}。` });
+          stopAuto();
+          render();
+          return;
+        }
+        const edge = state.edges[state.cursor];
+        if (state.checkingId !== edge.id) {
+          state.checkingId = edge.id;
+          edge.status = "checking";
+          state.logs.unshift({ type: "info", text: `檢查邊 ${edge.u}–${edge.v}（權重 ${edge.w}）...` });
+          render();
+          return;
+        }
+        state.checkedCount++;
+        if (state.uf.union(edge.u, edge.v)) {
+          edge.status = "accepted";
+          state.acceptedCount++;
+          state.totalWeight += edge.w;
+          state.logs.unshift({ type: "accepted", text: `收下 ${edge.u}–${edge.v}（權重 ${edge.w}），合併為同一組。` });
+        } else {
+          edge.status = "rejected";
+          state.skippedCount++;
+          state.logs.unshift({ type: "rejected", text: `跳過 ${edge.u}–${edge.v}（權重 ${edge.w}），因為會形成環！` });
+        }
+        state.checkingId = null;
+        state.cursor++;
+        if (state.acceptedCount === currentLevel.nodes.length - 1 || state.cursor >= state.edges.length) {
+          state.done = true;
+          stopAuto();
+        }
+        render();
+      } else {
+        // Prim
+        if (!state.initialized) {
+          state.initialized = true;
+          state.logs.unshift({ type: "info", text: `從起點 ${currentLevel.start} 開始長出最小生成樹。` });
+          render();
+          return;
+        }
+        const candidates = state.edges.filter(e =>
+          e.status === "idle" &&
+          (state.visited.has(e.u) !== state.visited.has(e.v))
+        );
+        if (candidates.length === 0) {
+          state.done = true;
+          stopAuto();
+          state.logs.unshift({ type: "info", text: `Prim 結束！總重 ${state.totalWeight}。` });
+          render();
+          return;
+        }
+        candidates.sort((a, b) => a.w - b.w);
+        const best = candidates[0];
+        state.checkedCount++;
+        best.status = "accepted";
+        state.acceptedCount++;
+        state.totalWeight += best.w;
+        const nextNode = state.visited.has(best.u) ? best.v : best.u;
+        state.visited.add(nextNode);
+        state.uf.union(best.u, best.v);
+        state.logs.unshift({ type: "accepted", text: `收下最小割邊 ${best.u}–${best.v}（權重 ${best.w}），加入頂點 ${nextNode}。` });
+        if (state.visited.size === currentLevel.nodes.length) {
+          state.done = true;
+          stopAuto();
+        }
+        render();
+      }
+    }
+
+    function toggleEdgePlay(edge) {
+      if (mode !== "play") return;
+      state.initialized = true;
+      if (edge.status === "accepted") {
+        edge.status = "idle";
+      } else {
+        edge.status = "accepted";
+      }
+      // Recalculate UF & stats
+      const uf = new UF(currentLevel.nodes.map(n => n.id));
+      let acc = 0, w = 0, cyc = 0;
+      state.edges.forEach(e => {
+        if (e.status === "accepted" || e.status === "rejected") {
+          if (uf.union(e.u, e.v)) {
+            e.status = "accepted";
+            acc++;
+            w += e.w;
+          } else {
+            e.status = "rejected";
+            cyc++;
+          }
+        }
+      });
+      state.uf = uf;
+      state.acceptedCount = acc;
+      state.totalWeight = w;
+      state.checkedCount = acc + cyc;
+      state.skippedCount = cyc;
+      state.logs = [{ type: cyc ? "rejected" : "accepted", text: cyc ? "偵測到成環！請再點一次紅色邊取消。" : `已選 ${acc} 條邊，目前總重 ${w}。` }];
+      render();
+    }
+
+    function getNodeColor(id) {
+      if (!state.initialized) return "#475569";
+      const root = state.uf.find(id);
+      const idx = currentLevel.nodes.findIndex(n => n.id === root);
+      return GROUP_COLORS[idx % GROUP_COLORS.length];
+    }
+
+    function createSvg(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function render() {
+      // Header & titles
+      document.getElementById("board-title").textContent = `地圖 + ${currentLevel.algo.toUpperCase()} 的資料`;
+      document.getElementById("sort-status").textContent = state.sorted ? "已依權重排序" : "還沒排序";
+      document.getElementById("algo-name").textContent = currentLevel.algo;
+      document.getElementById("edges-title").textContent = state.sorted
+        ? "EDGES · 已依權重排序"
+        : "EDGES · 輸入的順序（還沒排序）";
+
+      document.getElementById("demo-controls").style.display = mode === "demo" ? "flex" : "none";
+      document.getElementById("btn-step").disabled = state.done;
+
+      // Stats
+      document.getElementById("stat-accepted").textContent = `${state.acceptedCount} / ${currentLevel.nodes.length - 1}`;
+      document.getElementById("stat-weight").textContent = state.totalWeight;
+      document.getElementById("stat-checked").textContent = state.checkedCount;
+      document.getElementById("stat-skipped").textContent = state.skippedCount;
+
+      // SVG Graph
+      const svg = document.getElementById("graph-svg");
+      svg.innerHTML = "";
+      const nodeMap = Object.fromEntries(currentLevel.nodes.map(n => [n.id, n]));
+
+      state.edges.forEach(edge => {
+        const p1 = nodeMap[edge.u], p2 = nodeMap[edge.v];
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        const g = createSvg("g");
+
+        g.append(createSvg("line", {
+          x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+          class: `edge-line ${edge.status}`
+        }));
+
+        const hit = createSvg("line", {
+          x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+          class: "edge-hit"
+        });
+        hit.addEventListener("click", () => toggleEdgePlay(edge));
+        g.append(hit);
+
+        g.append(createSvg("circle", { cx: mx, cy: my, r: 12, class: "weight-bg" }));
+        const wt = createSvg("text", { x: mx, y: my, class: "weight-text" });
+        wt.textContent = edge.w;
+        g.append(wt);
+        svg.append(g);
+      });
+
+      currentLevel.nodes.forEach(n => {
+        const g = createSvg("g");
+        const color = getNodeColor(n.id);
+        g.append(createSvg("circle", {
+          cx: n.x, cy: n.y, r: 22,
+          class: "node-circle",
+          style: `stroke: ${color}`
+        }));
+        const idTxt = createSvg("text", { x: n.x, y: n.y, class: "node-id" });
+        idTxt.textContent = n.id;
+        g.append(idTxt);
+
+        if (n.name) {
+          const nameTxt = createSvg("text", {
+            x: n.x,
+            y: n.labelPos === "bottom" ? n.y + 38 : n.y - 30,
+            class: "node-name"
+          });
+          nameTxt.textContent = n.name;
+          g.append(nameTxt);
+        }
+        svg.append(g);
+      });
+
+      // Edge list
+      const edgeListEl = document.getElementById("edge-list");
+      edgeListEl.innerHTML = state.edges.map(e => `
+        <div class="edge-item ${e.status}">
+          <span>${e.u}–${e.v} <span class="w">${e.w}</span></span>
+          <span>${e.status === "accepted" ? "✓" : e.status === "rejected" ? "✕" : e.status === "checking" ? "…" : ""}</span>
+        </div>
+      `).join("");
+
+      // Union-Find panel
+      const ufEl = document.getElementById("uf-panel");
+      if (!state.initialized) {
+        ufEl.innerHTML = `<div class="muted-note">還沒初始化（第 8 行才會把每個 p[x] 設成自己）。</div>`;
+      } else {
+        ufEl.innerHTML = `<div class="uf-grid">` + currentLevel.nodes.map(n => `
+          <div class="uf-chip" style="border-left-color:${getNodeColor(n.id)}">
+            p[${n.id}] = ${state.uf.find(n.id)}
+          </div>
+        `).join("") + `</div>`;
+      }
+
+      // Logs
+      const logEl = document.getElementById("log-list");
+      logEl.innerHTML = state.logs.length
+        ? state.logs.map(l => `<div class="log-entry ${l.type}">${l.text}</div>`).join("")
+        : `<div class="muted-note">還沒開始。</div>`;
+    }
+
+    // Render Level Buttons
+    const levelListEl = document.getElementById("level-list");
+    LEVELS.forEach(lv => {
+      const btn = document.createElement("button");
+      btn.className = "level-btn" + (lv.id === currentLevel.id ? " active" : "");
+      btn.innerHTML = `<b>${lv.title}</b> ${lv.desc}`;
+      btn.addEventListener("click", () => {
+        currentLevel = lv;
+        document.querySelectorAll(".level-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        initState();
+      });
+      levelListEl.appendChild(btn);
+    });
+
+    // Mode switch
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        mode = btn.dataset.mode;
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        initState();
+      });
+    });
+
+    document.getElementById("btn-step").addEventListener("click", stepDemo);
+    document.getElementById("btn-reset").addEventListener("click", initState);
+    document.getElementById("btn-auto").addEventListener("click", () => {
+      if (autoTimer) {
+        stopAuto();
+      } else {
+        document.getElementById("btn-auto").textContent = "暫停";
+        autoTimer = setInterval(stepDemo, 750);
+      }
+    });
+
+    initState();
+  </script>
+</body>
+</html>
