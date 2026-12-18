@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A 到 F 最短路徑</title>
+  <style>
+    :root {
+      --ink:#202a26; --muted:#727c75; --paper:#f4f3ec; --white:#fffefa;
+      --line:#dcded4; --green:#26735c; --green-dark:#1e5d4a;
+      --green-pale:#e6f0e9; --blue:#327aa0; --gold:#d3a443;
+      --shadow:0 12px 36px #243c300d;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;color:var(--ink);background:radial-gradient(ellipse at 93% 0%,#e1eadf 0,transparent 31%),var(--paper);font-family:"Aptos","Noto Sans TC","Microsoft JhengHei",sans-serif}
+    .shell{width:min(1080px,calc(100% - 40px));margin:auto;padding:26px 0 42px}
+    .topline{display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:10px;font-size:.78rem;font-weight:850;letter-spacing:.08em}
+    .brand-mark{display:grid;place-items:center;width:34px;aspect-ratio:1;border-radius:9px;color:white;background:var(--green);font:.72rem "Cascadia Code",monospace}
+    a{color:var(--green-dark)}
+    header{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:30px 0 22px}
+    .kicker{margin:0 0 7px;color:var(--green);font-size:.7rem;font-weight:850;letter-spacing:.12em}
+    h1{margin:0;font-size:clamp(1.8rem,4vw,2.65rem)}
+    .subtitle{margin:9px 0 0;color:var(--muted);line-height:1.7}
+    .stat{min-width:150px;padding:11px 14px;border:1px solid var(--line);border-radius:7px;background:#fffefaaa;text-align:center}
+    .stat strong{display:block;color:var(--green-dark);font:800 1.35rem "Cascadia Code",monospace}
+    .stat span{color:var(--muted);font-size:.68rem}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
+    .panel{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--white);box-shadow:var(--shadow);overflow:hidden}
+    .panel-heading{display:flex;justify-content:space-between;align-items:center;padding:15px 17px;border-bottom:1px solid var(--line)}
+    .panel-heading h2{margin:0;font-size:.92rem}
+    .panel-meta{color:var(--muted);font:.68rem "Cascadia Code",monospace}
+    .graph-wrap{padding:14px}
+    svg{display:block;width:100%;height:auto}
+    .road{stroke:#aab8aa;stroke-width:5;stroke-linecap:round;transition:.2s}
+    .road.visiting{stroke:var(--blue);stroke-width:7;stroke-dasharray:10 7}
+    .road.route{stroke:var(--gold);stroke-width:9}
+    .road-label{fill:var(--muted);font:700 13px "Cascadia Code",monospace;text-anchor:middle;paint-order:stroke;stroke:var(--white);stroke-width:5px}
+    .place circle{fill:var(--green-pale);stroke:var(--green);stroke-width:3;transition:.2s}
+    .place text{fill:var(--green-dark);font:800 21px "Cascadia Code",monospace;text-anchor:middle;dominant-baseline:central}
+    .place.start circle,.place.end circle{fill:var(--green);stroke:var(--green)}
+    .place.start text,.place.end text{fill:white}
+    .place.visited circle{fill:var(--blue);stroke:var(--blue)}
+    .place.visited text{fill:white}
+    .place.current circle{fill:var(--gold);stroke:#a77b24;stroke-width:5}
+    .place.current text{fill:#302810}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
+    button{min-height:38px;padding:7px 13px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--ink);font:750 .75rem inherit;cursor:pointer}
+    button.primary{border-color:var(--green);background:var(--green);color:white}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .side{display:grid;gap:14px}
+    .content{padding:14px 17px}
+    .distance-list{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+    .distance{display:flex;justify-content:space-between;padding:8px 9px;border:1px solid #e8e9e1;border-radius:5px;background:#fafaf6;font-size:.75rem}
+    .distance strong{font-family:"Cascadia Code",monospace}
+    .distance.current{border-color:var(--gold);background:#f8edcf}
+    .distance.done{border-color:#b9c8b8;background:var(--green-pale)}
+    .path-box{margin-top:12px;padding:12px;border:1px solid #e8e9e1;border-radius:6px;background:#fafaf6}
+    .path-label{margin:0 0 7px;color:var(--muted);font-size:.68rem;font-weight:750}
+    .path-value{margin:0;color:var(--green-dark);font:800 1rem "Cascadia Code",monospace}
+    .status{min-height:76px;margin:0;color:var(--muted);font-size:.77rem;line-height:1.6}
+    .legend{display:flex;flex-wrap:wrap;gap:12px;padding:0 17px 15px;color:var(--muted);font-size:.72rem}
+    @media(max-width:800px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}}
+    @media(max-width:520px){.shell{width:calc(100% - 22px)}header{align-items:flex-start;flex-direction:column}.side{grid-template-columns:1fr}.stat{width:100%}.topline{align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topline">
+      <div class="brand"><span class="brand-mark">SP</span><span>SHORTEST PATH</span></div>
+      <a href="mst.html">最小生成樹</a>
+    </div>
+    <header>
+      <div>
+        <p class="kicker">DIJKSTRA ALGORITHM</p>
+        <h1>A 到 F 的最短路徑</h1>
+        <p class="subtitle">從起點 A 開始，逐步選出目前累積成本最小的頂點。</p>
+      </div>
+      <div class="stat"><strong id="totalCost">—</strong><span>最短總成本</span></div>
+    </header>
+    <div class="layout">
+      <section class="panel">
+        <div class="panel-heading"><h2>加權地圖</h2><span class="panel-meta">A → F</span></div>
+        <div class="graph-wrap">
+          <svg viewBox="0 0 900 560" role="img" aria-label="A 到 F 的加權地圖">
+            <g aria-hidden="true">
+              <line class="road" data-edge="A-B" x1="120" y1="280" x2="300" y2="145"/>
+              <line class="road" data-edge="A-C" x1="120" y1="280" x2="300" y2="415"/>
+              <line class="road" data-edge="B-C" x1="300" y1="145" x2="300" y2="415"/>
+              <line class="road" data-edge="C-D" x1="300" y1="415" x2="580" y2="145"/>
+              <line class="road" data-edge="C-E" x1="300" y1="415" x2="580" y2="415"/>
+              <line class="road" data-edge="D-E" x1="580" y1="145" x2="580" y2="415"/>
+              <line class="road" data-edge="E-F" x1="580" y1="415" x2="790" y2="280"/>
+              <line class="road" data-edge="D-F" x1="580" y1="145" x2="790" y2="280"/>
+              <line class="road" data-edge="B-D" x1="300" y1="145" x2="580" y2="145"/>
+            </g>
+            <g aria-hidden="true">
+              <text class="road-label" x="205" y="195">4</text><text class="road-label" x="205" y="365">2</text>
+              <text class="road-label" x="332" y="280">1</text><text class="road-label" x="420" y="300">5</text>
+              <text class="road-label" x="440" y="400">10</text><text class="road-label" x="612" y="280">2</text>
+              <text class="road-label" x="690" y="370">3</text><text class="road-label" x="690" y="205">6</text>
+              <text class="road-label" x="440" y="130">5</text>
+            </g>
+            <g class="place start" data-place="A" transform="translate(120 280)"><circle r="31"/><text y="1">A</text></g>
+            <g class="place" data-place="B" transform="translate(300 145)"><circle r="31"/><text y="1">B</text></g>
+            <g class="place" data-place="C" transform="translate(300 415)"><circle r="31"/><text y="1">C</text></g>
+            <g class="place" data-place="D" transform="translate(580 145)"><circle r="31"/><text y="1">D</text></g>
+            <g class="place" data-place="E" transform="translate(580 415)"><circle r="31"/><text y="1">E</text></g>
+            <g class="place end" data-place="F" transform="translate(790 280)"><circle r="31"/><text y="1">F</text></g>
+          </svg>
+        </div>
+        <div class="controls">
+          <button class="primary" id="nextButton" type="button">下一步</button>
+          <button id="autoButton" type="button">自動播放</button>
+          <button id="resetButton" type="button">重置</button>
+        </div>
+        <div class="legend">
+          <span>金色：最短路徑</span><span>藍色：已確認距離</span><span>黃色節點：目前處理</span>
+        </div>
+      </section>
+      <aside class="side">
+        <section class="panel">
+          <div class="panel-heading"><h2>目前距離</h2><span class="panel-meta">DISTANCE</span></div>
+          <div class="content"><div class="distance-list" id="distanceList"></div></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>演算法歷程</h2><span class="panel-meta">DIJKSTRA</span></div>
+          <div class="content">
+            <p class="status" id="status" aria-live="polite">點「下一步」開始計算。</p>
+            <div class="path-box">
+              <p class="path-label">目前確認的路徑</p>
+              <p class="path-value" id="pathValue">A</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script>
+    const edges = [
+      ['A','B',4], ['A','C',2], ['B','C',1], ['B','D',5],
+      ['C','D',5], ['C','E',10], ['D','E',2], ['D','F',6], ['E','F',3]
+    ];
+    const nodes = ['A','B','C','D','E','F'];
+    const adjacency = Object.fromEntries(nodes.map(n => [n, []]));
+    edges.forEach(([a,b,w]) => { adjacency[a].push([b,w]); adjacency[b].push([a,w]); });
+
+    let dist, previous, unvisited, settled, current, visitingEdge, timer, finished;
+    const places = [...document.querySelectorAll('[data-place]')];
+    const roads = [...document.querySelectorAll('[data-edge]')];
+    const nextButton = document.querySelector('#nextButton');
+    const autoButton = document.querySelector('#autoButton');
+    const status = document.querySelector('#status');
+    const pathValue = document.querySelector('#pathValue');
+
+    function reset() {
+      clearInterval(timer); timer = null; autoButton.textContent = '自動播放';
+      dist = Object.fromEntries(nodes.map(n => [n, n === 'A' ? 0 : Infinity]));
+      previous = {}; unvisited = new Set(nodes); settled = new Set(); current = null; visitingEdge = null; finished = false;
+      places.forEach(p => p.classList.remove('visited','current'));
+      roads.forEach(r => r.classList.remove('visiting','route'));
+      document.querySelector('#totalCost').textContent = '—';
+      status.textContent = '點「下一步」開始計算。';
+      pathValue.textContent = 'A';
+      nextButton.disabled = false;
+      render();
+    }
+
+    function markRoute() {
+      roads.forEach(r => r.classList.remove('route','visiting'));
+      let node = 'F';
+      const routePlaces = ['F'];
+      while (previous[node]) {
+        const parent = previous[node];
+        const road = roads.find(r => r.dataset.edge === [parent,node].sort().join('-'));
+        if (road) road.classList.add('route');
+        routePlaces.unshift(parent);
+        node = parent;
+      }
+      places.forEach(p => p.classList.toggle('visited', routePlaces.includes(p.dataset.place) && settled.has(p.dataset.place)));
+      pathValue.textContent = routePlaces.join(' → ');
+    }
+
+    function step() {
+      if (finished) return;
+      roads.forEach(r => r.classList.remove('visiting'));
+      if (unvisited.size === 0) { finish(); return; }
+      current = [...unvisited].sort((a,b) => dist[a] - dist[b])[0];
+      if (!Number.isFinite(dist[current])) { finish(); return; }
+      unvisited.delete(current);
+      settled.add(current);
+      places.forEach(p => {
+        p.classList.toggle('current', p.dataset.place === current);
+        p.classList.toggle('visited', settled.has(p.dataset.place));
+      });
+      if (current === 'F') { finished = true; finish(); return; }
+
+      const updates = [];
+      adjacency[current].forEach(([neighbor,weight]) => {
+        if (!unvisited.has(neighbor)) return;
+        const candidate = dist[current] + weight;
+        if (candidate < dist[neighbor]) {
+          dist[neighbor] = candidate;
+          previous[neighbor] = current;
+          updates.push(`${neighbor}:${candidate}`);
+        }
+        const road = roads.find(r => r.dataset.edge === [current,neighbor].sort().join('-'));
+        if (road) road.classList.add('visiting');
+      });
+      status.textContent = updates.length
+        ? `處理頂點 ${current}，更新距離：${updates.join('、')}。`
+        : `處理頂點 ${current}，沒有更短距離。`;
+      if (settled.has('F')) finished = true;
+      render();
+    }
+
+    function finish() {
+      clearInterval(timer); timer = null; autoButton.textContent = '自動播放';
+      places.forEach(p => p.classList.remove('current'));
+      roads.forEach(r => r.classList.remove('visiting'));
+      finished = true;
+      const cost = dist.F;
+      document.querySelector('#totalCost').textContent = cost;
+      status.textContent = `完成：A 到 F 的最短成本是 ${cost}。`;
+      markRoute();
+      nextButton.disabled = true;
+      render();
+    }
+
+    function render() {
+      const list = document.querySelector('#distanceList');
+      list.innerHTML = nodes.map(n => {
+        const value = Number.isFinite(dist[n]) ? dist[n] : '∞';
+        const cls = n === current ? 'distance current' : settled.has(n) ? 'distance done' : 'distance';
+        return `<div class="${cls}"><span>${n}</span><strong>${value}</strong></div>`;
+      }).join('');
+    }
+
+    nextButton.addEventListener('click', step);
+    document.querySelector('#resetButton').addEventListener('click', reset);
+    autoButton.addEventListener('click', () => {
+      if (timer) { clearInterval(timer); timer = null; autoButton.textContent = '自動播放'; }
+      else { autoButton.textContent = '暫停'; timer = setInterval(() => { step(); if (finished) clearInterval(timer); }, 700); }
+    });
+    reset();
+  </script>
+</body>
+</html>
